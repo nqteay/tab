@@ -93,9 +93,16 @@ class ImageTextButtonView: NSStackView {
         // Create an NSView to contain the image and provide padding
         let imageContainer = NSView()
         imageContainer.translatesAutoresizingMaskIntoConstraints = false
-        let imageView = LocalizedIllustrationView("settings-" + image.name.replacingOccurrences(of: "_", with: "-"))
+        // Tab private build: the three Appearance style cards are drawn in the `$NATEAY` look; other pictures stay.
+        let imageView: NSView
+        if let preview = NateayStylePreview.make(forImageNamed: image.name) {
+            imageView = preview
+        } else {
+            let illustration = LocalizedIllustrationView("settings-" + image.name.replacingOccurrences(of: "_", with: "-"))
+            illustration.imageScaling = .scaleProportionallyUpOrDown
+            imageView = illustration
+        }
         imageView.translatesAutoresizingMaskIntoConstraints = false
-        imageView.imageScaling = .scaleProportionallyUpOrDown
         imageView.wantsLayer = true
         imageView.layer?.cornerRadius = cornerRadius - 3
         imageContainer.addSubview(imageView)
@@ -164,12 +171,16 @@ class ImageTextButtonView: NSStackView {
 
     func updateStyle() {
         let isSelected = button.state == .on
-        let isKey = window?.isKeyWindow ?? false
-        let selectedColor: NSColor = isKey ? NSColor.systemAccentColor : NSColor.unemphasizedSelectedContentBackgroundColor
-        let borderColor: NSColor = isSelected ? selectedColor : NSColor.lightGray.withAlphaComponent(0.3)
+        // Tab private build: white border and soft white glow when selected, hairline otherwise.
+        let borderColor: NSColor = isSelected ? NateayTheme.accent : NateayTheme.hairline
         withDrawingAppearance { button.layer?.borderColor = borderColor.cgColor }
-        button.layer?.borderWidth = ImageTextButtonView.borderWidth
+        button.layer?.borderWidth = isSelected ? 1.5 : 1
+        button.layer?.shadowColor = NateayTheme.accent.cgColor
+        button.layer?.shadowOpacity = isSelected ? 0.3 : 0
+        button.layer?.shadowRadius = 12
+        button.layer?.shadowOffset = .zero
         label.font = isSelected ? NSFont.boldSystemFont(ofSize: 12) : NSFont.systemFont(ofSize: 12)
+        label.textColor = isSelected ? NateayTheme.ink : NateayTheme.dim
         alphaValue = isPressed ? 0.7 : 1.0
     }
 }

@@ -18,6 +18,14 @@ extension NSGlassEffectView: EffectView {
         // glass shape on macOS 27 (#5757). Set here, not there: cached views are reused across style
         // and size changes.
         layer!.cornerRadius = cornerRadius
+        tintColor = Self.restyleTint()
+    }
+
+    /// Tab private build: Settings → Appearance → Glass transparency tints the glass of every style, black in
+    /// the dark theme and white in the light one. Set on every summon (cached views are reused across styles), so
+    /// a new value shows the next time the switcher opens.
+    private static func restyleTint() -> NSColor? {
+        NateayTheme.glassTint(transparencyPercent: Preferences.glassTransparency, dark: Appearance.currentTheme == .dark)
     }
 
     var hostView: NSView { contentView! }
@@ -84,13 +92,22 @@ enum LiquidGlass {
 enum EffectViewKind {
     case frosted
     case liquidGlassRegular
+    /// Tab private build: Apple's real clear Liquid Glass (Thumbnails).
     case liquidGlassClear
+    /// App Icons: the private Cmd-Tab-like variant.
+    case liquidGlassCmdTab
 }
 
 func requiredEffectViewKind() -> EffectViewKind {
     if #available(macOS 26.0, *) {
-        if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .appIcons,
-           LiquidGlass.canUsePrivateLook {
+        let style = Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex)
+        if style == .appIcons, LiquidGlass.canUsePrivateLook {
+            return .liquidGlassCmdTab
+        }
+        // Tab private build: Thumbnails use Apple's real clear Liquid Glass, dimmed by Settings → Appearance →
+        // Glass transparency (Apple's own recipe for clear glass: a dimming layer, 35% by default). The Cmd-Tab
+        // variant it used before looked like flat frosted plastic with a bright line along the top and bottom.
+        if style == .thumbnails {
             return .liquidGlassClear
         }
         return .liquidGlassRegular
@@ -99,29 +116,77 @@ func requiredEffectViewKind() -> EffectViewKind {
 }
 
 @available(macOS 26.0, *)
-private func makeGlassEffectView(clear: Bool) -> NSGlassEffectView {
-    let glass = NSGlassEffectView()
-    glass.style = clear ? .clear : .regular
-    if clear {
-        LiquidGlass.applyClearVariant(glass)
+private func makeGlassEffectView(style: NSGlassEffectView.Style, cmdTabVariant: Bool) -> EffectView {
+    SwitcherGlassView(style: style, cmdTabVariant: cmdTabVariant)
+}
+
+/// Tab private build: the switcher's Liquid Glass inside a clip rounded like the switcher.
+/// - The clip keeps the glass's own shadow from showing as dark bits in the window's corners.
+/// - It also hides the glass's outer edge. Where Liquid Glass meets the window's edge, macOS draws a bright line along
+///   the top and bottom, above any tint, so the darker the glass, the more it shows. The glass is
+///   `RestyleDials.glassEdgeTrim` points (3) bigger than this view on every side, so the clip cuts that line off
+///   (`GlassEdgeTrim` has the geometry).
+/// - The content (`host`) sits on top of the glass, not inside it, so Settings → Appearance → Glass transparency can
+///   fade the glass alone (`NateayTheme.glassOpacity`): Apple's glass stays frosted however little it's tinted, and
+///   fading it is the only way to see through it. `TilesView` sizes `host` to the box, so nothing moves.
+@available(macOS 26.0, *)
+final class SwitcherGlassView: NSView, EffectView {
+    private let glass = NSGlassEffectView()
+    private let host = NSView()
+    private var trim = CGFloat(0)
+    var hostView: NSView { host }
+
+    init(style: NSGlassEffectView.Style, cmdTabVariant: Bool) {
+        super.init(frame: .zero)
+        glass.style = style
+        if cmdTabVariant {
+            LiquidGlass.applyClearVariant(glass)
+        }
+        glass.contentView = NSView()
+        // without this, there are weird shadows around the corners (most visible with .regular glass)
+        glass.wantsLayer = true
+        glass.layer!.masksToBounds = true
+        glass.layer!.cornerCurve = .continuous
+        addSubview(glass)
+        addSubview(host) // above the glass: the scroll view, search field and empty-state label
+        // the clip, rounded like the switcher
+        wantsLayer = true
+        layer!.masksToBounds = true
+        layer!.cornerCurve = .continuous
+        updateAppearance()
     }
-    // NSGlassEffectView only renders views embedded in `contentView`; this single host holds the
-    // scroll view, search field and empty-state label so they all sit inside the glass.
-    glass.contentView = NSView()
-    // without this, there are weird shadows around the corners (most visible with .regular glass)
-    glass.wantsLayer = true
-    glass.layer!.masksToBounds = true
-    glass.layer!.cornerCurve = .continuous
-    // after the layer exists: `updateAppearance` rounds the clip through it
-    glass.updateAppearance()
-    return glass
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func updateAppearance(cornerRadius: CGFloat) {
+        trim = RestyleDials.glassEdgeTrim
+        layer!.cornerRadius = cornerRadius
+        glass.updateAppearance(cornerRadius: GlassEdgeTrim.glassCornerRadius(boxCornerRadius: cornerRadius, trim: trim))
+        glass.alphaValue = NateayTheme.glassOpacity(transparencyPercent: Preferences.glassTransparency)
+        layoutGlass()
+    }
+
+    /// AppKit calls this for every size change, however the frame is set (`TilesView` sets it on every summon).
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layoutGlass()
+    }
+
+    private func layoutGlass() {
+        glass.frame = GlassEdgeTrim.glassFrame(boxSize: bounds.size, trim: trim)
+        glass.contentView?.frame = glass.bounds
+    }
 }
 
 func makeEffectView(for kind: EffectViewKind) -> EffectView {
     if #available(macOS 26.0, *) {
         switch kind {
             case .liquidGlassClear:
-                return makeGlassEffectView(clear: true)
+                return makeGlassEffectView(style: .clear, cmdTabVariant: false)
+            case .liquidGlassCmdTab:
+                return makeGlassEffectView(style: .clear, cmdTabVariant: true)
             case .liquidGlassRegular:
                 if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .appIcons {
                     Logger.error {
@@ -129,7 +194,7 @@ func makeEffectView(for kind: EffectViewKind) -> EffectView {
                         return "Private API set_variant is no longer available. macOS version: \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
                     }
                 }
-                return makeGlassEffectView(clear: false)
+                return makeGlassEffectView(style: .regular, cmdTabVariant: false)
             case .frosted:
                 break
         }

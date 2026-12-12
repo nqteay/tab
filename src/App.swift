@@ -14,7 +14,9 @@ class App: AppCenterApplication {
     static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as! String
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as! String
     static let licence = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as! String
-    static let repository = "https://github.com/lwouis/alt-tab-macos"
+    static let repository = "https://github.com/nqteay/tab"
+    /// The original app Tab is based on.
+    static let originalRepository = "https://github.com/lwouis/alt-tab-macos"
     static let appIcon: CGImage = {
         let url = Bundle.main.url(forResource: "app", withExtension: "png")!
         let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
@@ -616,18 +618,8 @@ class App: AppCenterApplication {
         // Needs the AX runloop `BackgroundWork.start()` created, so it cannot go with the launch-time setup.
         AxObserverRegistry.shared.startRecoveryTicks()
         CliEvents.observe()
-        App.sparkleDelegate = SparkleDelegate()
-        App.updaterController = SPUStandardUpdaterController(
-            startingUpdater: false,
-            updaterDelegate: App.sparkleDelegate!,
-            userDriverDelegate: nil)
-        #if DEBUG
-        if !Preferences.qaPristine && !QaLifecycle.enabled {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { App.updaterController?.startUpdater() }
-        }
-        #else
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { App.updaterController?.startUpdater() }
-        #endif
+        // Tab private build: no updater. `App.updaterController` stays nil, so every `?.` use is a no-op and
+        // nothing ever contacts the original developer's update feed. Updates come from rebuilding from source.
         PreferencesEvents.initialize()
         #if DEBUG
         BenchmarkRunner.startIfNeeded()
@@ -663,7 +655,7 @@ class App: AppCenterApplication {
 
 extension App: NSApplicationDelegate {
     func applicationDidFinishLaunching(_ aNotification: Notification) {
-        App.appCenterDelegate = AppCenterCrash()
+        // Tab private build: no crash reporting to the original developer (AppCenter is never started).
         App.shared.disableRelaunchOnLogin()
         Logger.initialize()
         MainThreadStall.observe()
@@ -718,7 +710,8 @@ extension App: NSApplicationDelegate {
         LicenseManager.shared.onStateChanged = { state in
             Menubar.refreshLicenseMenuItems()
             if !LicenseManager.shared.isMocked {
-                syncLicenseCookie(state: state)
+                // Tab private build: no `syncLicenseCookie`. That cookie only tagged update checks to the original
+                // developer's server, and there is no updater, so it was a file left behind for nothing.
                 ProTransitionManager.shared.onLicenseStateChanged()
             }
             UpgradeTab.refreshStatus()

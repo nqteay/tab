@@ -252,7 +252,12 @@ class LicenseManager {
         }
     }
 
+    /// Local change for this self-built copy: every Pro feature is always unlocked.
+    /// AltTab is GPL-3.0, so modifying it for your own use is allowed.
+    static let unlockAllProFeatures = true
+
     func computeState() -> LicenseState {
+        if Self.unlockAllProFeatures { return .pro }
         #if DEBUG
         if hasMockedLicense { return mockedTrialStartDate.map(trialState) ?? state }
         #endif

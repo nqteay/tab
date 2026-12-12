@@ -272,4 +272,103 @@ final class TileGridLayoutTests: XCTestCase {
         XCTAssertEqual(measured, ["large", "medium", "small"])
         XCTAssertEqual(picked, measured.last)
     }
+
+    // MARK: - G. Bottom strip (local restyle: apps without windows sit in a short row under the windows)
+
+    private let strip = TileGridLayout.Strip(iconSize: 44, tileSide: 56)
+    private let window = TileGridLayout.Source(size: CGSize(width: 1600, height: 900), isIcon: false)
+    private let app = TileGridLayout.Source(size: CGSize(width: 1024, height: 1024), isIcon: true, isWindowless: true)
+
+    private func stripMetrics(_ strip: TileGridLayout.Strip?, minTileWidth: CGFloat = 40) -> TileGridLayout.Metrics {
+        TileGridLayout.Metrics(thumbnailLimit: CGSize(width: 160, height: 90), minTileWidth: minTileWidth, fixedContentWidth: nil,
+            horizontalInsets: 8, tileHeight: 116, widthMax: 1000, padding: 1, isLeftToRight: true, strip: strip)
+    }
+
+    func testTrailingWindowlessAppsStartAShortStripRow() {
+        let plan = TileGridLayout.Plan([window, window, window, app, app], stripMetrics(strip))
+        XCTAssertEqual(plan.stripStart, 3)
+        XCTAssertEqual(plan.layout.rows, [[0, 1, 2], [3, 4]])
+        XCTAssertEqual(plan.layout.heights, [116, 116, 116, 56, 56])
+        XCTAssertEqual(plan.layout.origins[3].y, 118)
+        XCTAssertEqual(plan.layout.maxY, 175)
+        XCTAssertEqual(plan.widths[3], 56)
+        XCTAssertEqual(plan.thumbnailSizes[3], CGSize(width: 44, height: 44))
+        XCTAssertTrue(plan.isStripTile(3))
+        XCTAssertFalse(plan.isStripTile(0))
+        XCTAssertEqual(TileGridLayout.stripDividerY(plan), 117)
+    }
+
+    /// The strip icons used to sit off-centre: 7.5pt under the divider but 22pt above the box's edge. The strip
+    /// now gets as much room above it as below it (`padding` + the box's own edge), so its icons sit halfway
+    /// between the divider and the bottom edge of the box. The divider stays half a gap under the windows.
+    func testStripIconsSitCenteredBetweenTheDividerAndTheBoxEdge() {
+        let metrics = TileGridLayout.Metrics(thumbnailLimit: CGSize(width: 160, height: 90), minTileWidth: 40, fixedContentWidth: nil,
+            horizontalInsets: 8, tileHeight: 116, widthMax: 1000, padding: 2, isLeftToRight: true,
+            strip: TileGridLayout.Strip(iconSize: 44, tileSide: 56, edgeInset: 14))
+        let plan = TileGridLayout.Plan([window, window, app, app], metrics)
+        XCTAssertEqual(plan.layout.origins[2].y, 135) // windows end at 118; 118 + 2 + 1 + 14
+        XCTAssertEqual(TileGridLayout.stripDividerY(plan), 119) // half the 2pt gap under the windows
+        XCTAssertEqual(plan.layout.maxY, 193) // 135 + 56 + 2
+        let roomAbove = plan.layout.origins[2].y - TileGridLayout.stripDividerY(plan)!
+        let roomBelow = plan.layout.maxY - (plan.layout.origins[2].y + 56) + 14
+        XCTAssertEqual(roomAbove, 16)
+        XCTAssertEqual(roomBelow, 16)
+    }
+
+    func testComputeAddsTheStripLeadOnlyAboveTheFirstStripRow() {
+        let result = TileGridLayout.compute(TileGridLayout.Input(widths: [90, 30, 30, 30], tileHeight: 100, widthMax: 100,
+            padding: 5, stripStart: 1, stripTileHeight: 40, stripLead: 7))
+        XCTAssertEqual(result.origins.map { $0.y }, [5, 117, 117, 162])
+        XCTAssertEqual(result.maxY, 207)
+    }
+
+    func testStripTilesIgnoreMinTileWidth() {
+        let plan = TileGridLayout.Plan([window, app], stripMetrics(strip, minTileWidth: 80))
+        XCTAssertEqual(plan.widths, [168, 56])
+    }
+
+    func testOnlyWindowlessAppsFormTheStripFromTheTop() {
+        let plan = TileGridLayout.Plan([app, app], stripMetrics(strip))
+        XCTAssertEqual(plan.stripStart, 0)
+        XCTAssertEqual(plan.layout.rows, [[0, 1]])
+        XCTAssertEqual(plan.layout.heights, [56, 56])
+        XCTAssertEqual(plan.layout.origins.map { $0.y }, [1, 1])
+        XCTAssertEqual(plan.layout.maxY, 58)
+        XCTAssertNil(TileGridLayout.stripDividerY(plan))
+    }
+
+    func testAWindowlessAppBeforeAWindowStaysSmallInItsRow() {
+        let plan = TileGridLayout.Plan([window, app, window, app], stripMetrics(strip))
+        XCTAssertEqual(plan.stripStart, 3)
+        XCTAssertEqual(plan.layout.rows, [[0, 1, 2], [3]])
+        XCTAssertEqual(plan.widths[1], 56)
+        XCTAssertEqual(plan.layout.heights[1], 116)
+    }
+
+    /// Without Screen Recording, windows are drawn as icon placeholders (`isIcon`); they must not join the strip.
+    func testIconPlaceholderWindowsStayOutOfTheStrip() {
+        let placeholder = TileGridLayout.Source(size: CGSize(width: 1024, height: 1024), isIcon: true)
+        let plan = TileGridLayout.Plan([window, placeholder], stripMetrics(strip))
+        XCTAssertNil(plan.stripStart)
+        XCTAssertEqual(plan.layout.heights, [116, 116])
+        XCTAssertEqual(plan.widths[1], 98)
+    }
+
+    func testWithoutStripMetricsWindowlessAppsKeepTodaysLayout() {
+        let plan = TileGridLayout.Plan([window, app], stripMetrics(nil))
+        XCTAssertNil(plan.stripStart)
+        XCTAssertEqual(plan.thumbnailSizes[1], CGSize(width: 90, height: 90))
+        XCTAssertEqual(plan.layout.heights, [116, 116])
+        XCTAssertFalse(plan.isStripTile(1))
+    }
+
+    func testComputeStartsTheStripOnANewRowAndWrapsItWithItsOwnHeight() {
+        let result = TileGridLayout.compute(TileGridLayout.Input(widths: [90, 30, 30, 30], tileHeight: 100, widthMax: 100,
+            padding: 5, stripStart: 1, stripTileHeight: 40))
+        XCTAssertEqual(result.origins.map { $0.x }, [5, 5, 40, 5])
+        XCTAssertEqual(result.origins.map { $0.y }, [5, 110, 110, 155])
+        XCTAssertEqual(result.rows, [[0], [1, 2], [3]])
+        XCTAssertEqual(result.heights, [100, 40, 40, 40])
+        XCTAssertEqual(result.maxY, 200)
+    }
 }

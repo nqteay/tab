@@ -6,7 +6,10 @@
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>$(APP_DISPLAY_NAME)</string>
+	<!-- Tab: what Settings calls this build (TAB_BUILD_LABEL) -->
+	<key>TabBuildLabel</key>
+	<string>$(TAB_BUILD_LABEL)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundlePackageType</key>
@@ -60,8 +63,10 @@
 	<!-- ===== Sparkle (auto-update framework — reads these directly from the bundle) ===== -->
 	<key>SUPublicEDKey</key>
 	<string>2e9SQOBoaKElchSa/4QDli/nvYkyuDNfynfzBF6vJK4=</string>
+	<!-- Local change: at launch AltTab copies this into its updatePolicy setting, so "true" here would
+	     turn update checks back on, and an installed update is the official build with Pro locked. -->
 	<key>SUEnableAutomaticChecks</key>
-	<string>true</string>
+	<string>false</string>
 	<key>SUScheduledCheckInterval</key>
 	<string>604800</string>
 

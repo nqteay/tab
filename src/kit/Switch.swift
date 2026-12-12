@@ -6,6 +6,7 @@ class Switch: NSButton {
     override var state: NSControl.StateValue {
         didSet {
             switchButton.state = state
+            needsDisplay = true
             sendAction(action, to: target)
         }
     }
@@ -17,10 +18,14 @@ class Switch: NSButton {
         switchButton.state = newState
         // Bypass `state`'s `didSet` so `sendAction` isn't called.
         super.state = newState
+        needsDisplay = true
     }
 
     override var isEnabled: Bool {
-        didSet { switchButton.isEnabled = isEnabled }
+        didSet {
+            switchButton.isEnabled = isEnabled
+            needsDisplay = true
+        }
     }
 
     init(_ isOn: Bool = false) {
@@ -47,13 +52,16 @@ class Switch: NSButton {
         switchButton.controlSize = .mini
         switchButton.target = self
         switchButton.action = #selector(switchToggled(_:))
+        // Tab private build: the real NSSwitch still takes clicks and keyboard input, but is invisible; `draw`
+        // paints the black-and-white toggle instead.
+        switchButton.alphaValue = 0.011
     }
 
     override var acceptsFirstResponder: Bool { false }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        switchButton.draw(dirtyRect)
+        NateayToggle.draw(in: bounds, isOn: state == .on, isEnabled: isEnabled)
     }
 
     @objc private func switchToggled(_ sender: NSButton) {

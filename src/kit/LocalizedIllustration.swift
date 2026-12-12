@@ -1,4 +1,5 @@
 import Cocoa
+import CoreImage
 
 /// SVG sources compile to shared drawing instructions; runtime images use public native drawing only.
 enum LocalizedIllustration {
@@ -48,6 +49,11 @@ final class LocalizedIllustrationView: NSImageView {
         translatesAutoresizingMaskIntoConstraints = false
         imageScaling = .scaleProportionallyUpOrDown
         setAccessibilityElement(false)
+        // Tab private build: other illustrations in greyscale so nothing colourful clashes with the black look.
+        wantsLayer = true
+        if let greyscale = CIFilter(name: "CIColorControls", parameters: [kCIInputSaturationKey: 0]) {
+            contentFilters = [greyscale]
+        }
         refreshImage()
     }
 

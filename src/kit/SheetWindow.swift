@@ -63,7 +63,7 @@ class SheetWindow: NSWindow {
         doneButton.keyEquivalent = "\r"
         doneButton.translatesAutoresizingMaskIntoConstraints = false
         doneButton.widthAnchor.constraint(equalToConstant: 70).isActive = true
-        doneButton.bezelColor = NSColor.controlAccentColor
+        doneButton.bezelColor = NateayTheme.edge // Tab private build: no accent blue
     }
 
     // allow to close with the escape key

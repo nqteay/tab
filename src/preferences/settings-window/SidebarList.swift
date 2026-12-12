@@ -261,6 +261,8 @@ class SidebarListRow: ClickHoverStackView {
     }
 
     func setProBadge(_ show: Bool) {
+        // Tab private build: Pro badges never show (every feature is on); asking for one removes any instead.
+        if show { return setProBadge(false) }
         // No-op if already in the requested state. Rows are recycled across refreshes, so this is
         // called repeatedly with the same value; without this guard each call would leave the old
         // (now badge-less) `wrapper` in `titleRow` and append a new one — the wrappers pile up,
@@ -299,7 +301,7 @@ class SidebarListRow: ClickHoverStackView {
         if isSelectedRow {
             // Key: white text on the accent-colored row. Non-key: revert to label color so the
             // text stays readable against the gray unemphasized selection background.
-            return isWindowKey ? .alternateSelectedControlTextColor : .labelColor
+            return NateayTheme.ink // Tab private build: white text on the dark selection pill
         }
         switch role {
             case .title: return .labelColor
@@ -315,7 +317,7 @@ class SidebarListRow: ClickHoverStackView {
         // Filtering / Appearance tabs and the segmented buttons above.
         // `unemphasizedSelectedContentBackgroundColor` is what AppKit table cells fall back
         // to when the window isn't key.
-        selectedBackground = isKey ? .controlAccentColor : .unemphasizedSelectedContentBackgroundColor
+        selectedBackground = isKey ? NateayTheme.edge : NateayTheme.pill // Tab private build: no accent blue
         let backgroundColor: NSColor
         if isSelectedRow {
             backgroundColor = selectedBackground

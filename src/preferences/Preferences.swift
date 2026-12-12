@@ -36,7 +36,8 @@ class Preferences {
             "menubarIconShown": "true",
             "language": LanguagePreference.systemDefault.indexAsString,
             "exceptions": defaultExceptions(),
-            "updatePolicy": UpdatePolicyPreference.autoCheck.indexAsString,
+            // Local change: an auto-installed update would be the official build, with Pro locked again.
+            "updatePolicy": UpdatePolicyPreference.manual.indexAsString,
             "crashPolicy": CrashPolicyPreference.ask.indexAsString,
             "hideThumbnails": "false",
             "hideSpaceNumberLabels": "true",
@@ -46,6 +47,8 @@ class Preferences {
             "screenRecordingPermissionSkipped": "false",
             "trackpadHapticFeedbackEnabled": "true",
             "settingsWindowShownOnFirstLaunch": "false",
+            // Tab private build: Settings → Appearance → Glass transparency, in percent.
+            "glassTransparency": String(NateayTheme.defaultGlassTransparency),
         ]
         (0..<maxShortcutCount).forEach { index in
             values[indexToName("holdShortcut", index)] = defaultShortcut("⌥")
@@ -119,6 +122,7 @@ class Preferences {
     static var captureWindowsInBackground: Bool { CachedUserDefaults.bool("captureWindowsInBackground") }
     static var screenRecordingPermissionSkipped: Bool { CachedUserDefaults.bool("screenRecordingPermissionSkipped") }
     static var settingsWindowShownOnFirstLaunch: Bool { CachedUserDefaults.bool("settingsWindowShownOnFirstLaunch") }
+    static var glassTransparency: Int { CachedUserDefaults.int("glassTransparency") } // Tab private build
 
     // macro values
     static var appearanceStyle: AppearanceStylePreference { ProGatedPreferences.appearanceStyle.read() }

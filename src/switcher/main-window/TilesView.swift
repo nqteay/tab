@@ -23,6 +23,11 @@ class TilesView {
     static var thumbnailsHeight = CGFloat(0.0)
     static var layoutCache = LayoutCache()
     static var thumbnailUnderLayer = TileUnderLayer()
+    private static let stripDividerLayer: CALayer = {
+        let layer = CALayer()
+        layer.actions = ["bounds": NSNull(), "position": NSNull(), "hidden": NSNull(), "backgroundColor": NSNull()]
+        return layer
+    }()
     static var thumbnailOverView = TileOverView()
     private static var initialized = false
 
@@ -347,7 +352,12 @@ class TilesView {
     static func swapBackgroundViewIfNeeded() {
         guard contentView != nil else { return }
         let desired = requiredEffectViewKind()
-        guard desired != currentEffectViewKind else { return }
+        guard desired != currentEffectViewKind else {
+            // Local restyle: Thumbnails and App Icons now share the clear glass view, so its tint (and corner)
+            // must follow the current style and theme on every summon, not only when the view is swapped.
+            contentView.updateAppearance()
+            return
+        }
         let newView = cachedEffectView(for: desired)
         currentEffectViewKind = desired
         let host = newView.hostView
@@ -553,8 +563,9 @@ class TilesView {
             }
             let position = tiles.count
             guard position < plan.widths.count else { return (tiles, true) }
-            let frame = CGRect(origin: plan.layout.origins[position], size: CGSize(width: plan.widths[position], height: plan.metrics.tileHeight))
-            view.updateRecycledCellWithNewContent(window, index, frame, plan.thumbnailSizes[position], iconPlaceholder: plan.sources[position].isIcon)
+            let frame = CGRect(origin: plan.layout.origins[position], size: CGSize(width: plan.widths[position], height: plan.layout.heights[position]))
+            view.updateRecycledCellWithNewContent(window, index, frame, plan.thumbnailSizes[position], iconPlaceholder: plan.sources[position].isIcon,
+                stripTile: plan.isStripTile(position))
             tiles.append((index, view))
         }
         return (tiles, false)
@@ -582,7 +593,26 @@ class TilesView {
         if thumbnailUnderLayer.superlayer !== docLayer {
             docLayer.insertSublayer(thumbnailUnderLayer, at: 0)
         }
+        layoutStripDivider(plan)
         return true
+    }
+
+    /// Local restyle: the hairline between the windows and the bottom strip. It lives in `thumbnailUnderLayer`
+    /// (document coordinates, under the tiles), which is recreated at times, so it is re-attached here.
+    private static func layoutStripDivider(_ plan: TileGridLayout.Plan) {
+        if stripDividerLayer.superlayer !== thumbnailUnderLayer {
+            thumbnailUnderLayer.addSublayer(stripDividerLayer)
+        }
+        guard let y = TileGridLayout.stripDividerY(plan) else {
+            stripDividerLayer.isHidden = true
+            return
+        }
+        let inset = Appearance.edgeInsetsSize
+        stripDividerLayer.frame = CGRect(x: inset, y: (y - 0.5).rounded(), width: max(0, plan.viewportWidth - inset * 2), height: 1)
+        stripDividerLayer.backgroundColor = Appearance.currentTheme == .dark
+            ? NSColor.white.withAlphaComponent(0.14).cgColor
+            : NSColor.black.withAlphaComponent(0.12).cgColor
+        stripDividerLayer.isHidden = false
     }
 
     private static func layoutParentViews(_ plan: TileGridLayout.Plan, _ labelHeight: CGFloat) {
@@ -597,10 +627,15 @@ class TilesView {
         TilesView.thumbnailsWidth = plan.viewportWidth
         TilesView.thumbnailsHeight = min(maxY, heightMax)
         let appIconsBottomViewportPadding = appIconsBottomViewportPadding(maxY, heightMax, labelHeight)
+        // Local restyle: under the bottom strip, the box's edge is as close to the strip as its divider is, so the
+        // strip's icons sit centred in a section no taller than it needs (`TileGridLayout.Strip.edgeInset`). Only when
+        // the whole grid fits: when it scrolls, the strip isn't what sits at the bottom.
+        let stripAtBottom = TileGridLayout.stripDividerY(plan) != nil && maxY <= heightMax
+        let bottomPadding = stripAtBottom ? (plan.metrics.strip?.edgeInset ?? Appearance.windowPadding) : Appearance.windowPadding
         let frameWidth = TilesView.thumbnailsWidth + Appearance.windowPadding * 2
-        var frameHeight = TilesView.thumbnailsHeight + Appearance.windowPadding * 2 + searchReservedHeight
+        var frameHeight = TilesView.thumbnailsHeight + Appearance.windowPadding + bottomPadding + searchReservedHeight
         let originX = Appearance.windowPadding
-        var originY = Appearance.windowPadding
+        var originY = bottomPadding
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) == .appIcons {
             // If there is title under the icon on the last line, the height of the title needs to be subtracted.
             frameHeight = frameHeight - Appearance.intraCellPadding - labelHeight

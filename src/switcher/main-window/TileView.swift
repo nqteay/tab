@@ -33,6 +33,8 @@ class TileView: FlippedView {
     private static var truncationCache = [TruncationKey: TruncatedTitle]()
 
     private var boundIndex = 0
+    /// Local restyle: an app without windows in the bottom strip, drawn as a bare centered icon.
+    private(set) var isStripTile = false
 
     var rowPosition = TileGridLayout.RowPosition(column: 0, count: 1, leftToRight: true)
 
@@ -91,9 +93,11 @@ class TileView: FlippedView {
         return CGRect(origin: .zero, size: frame.size)
     }
 
-    func updateRecycledCellWithNewContent(_ element: Window, _ index: Int, _ tileFrame: CGRect, _ thumbnailSize: CGSize, iconPlaceholder: Bool) {
+    func updateRecycledCellWithNewContent(_ element: Window, _ index: Int, _ tileFrame: CGRect, _ thumbnailSize: CGSize, iconPlaceholder: Bool,
+                                          stripTile: Bool = false) {
         window_ = element
         boundIndex = index
+        isStripTile = stripTile
         label.toolTip = nil
         applyCurrentStyle()
         updateValues(element, thumbnailSize, iconPlaceholder: iconPlaceholder)
@@ -109,7 +113,7 @@ class TileView: FlippedView {
     }
 
     func updateDockLabelIcon(_ dockLabel: String?) {
-        assignIfDifferent(&dockLabelIcon.isHidden, dockLabel == nil || Appearance.iconSize == 0)
+        assignIfDifferent(&dockLabelIcon.isHidden, dockLabel == nil || Appearance.iconSize == 0 || isStripTile)
         if !dockLabelIcon.isHidden, let dockLabel {
             dockLabelIcon.setText(dockLabel)
             dockLabelIcon.setAccessibilityLabel(getAccessibilityTextForBadge(dockLabel))
@@ -216,10 +220,11 @@ class TileView: FlippedView {
     func applyCurrentStyle() {
         let style = Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex)
         thumbnail.isHidden = Appearance.hideThumbnails
-        statusIcons.isHidden = style == .appIcons
+        statusIcons.isHidden = style == .appIcons || isStripTile
         let alignment: NSTextAlignment = style == .appIcons ? .center : .natural
         if label.alignment != alignment { label.alignment = alignment }
-        label.isHidden = style == .appIcons
+        label.isHidden = style == .appIcons || isStripTile
+        assignIfDifferent(&appIcon.isHidden, isStripTile)
         rebuildDockLabelIconIfIconSizeChanged()
     }
 
@@ -250,7 +255,7 @@ class TileView: FlippedView {
     }
 
     private func updateValues(_ element: Window, _ thumbnailSize: CGSize, iconPlaceholder: Bool) {
-        assignIfDifferent(&windowlessAppIndicator.isHidden, !element.isWindowlessApp)
+        assignIfDifferent(&windowlessAppIndicator.isHidden, !element.isWindowlessApp || isStripTile)
         statusIcons.update(
             isHidden: element.isHidden && !Preferences.hideStatusIcons,
             isFullscreen: element.isFullscreen && !Preferences.hideStatusIcons,
@@ -504,6 +509,11 @@ class TileView: FlippedView {
     }
 
     private func updatePositions() {
+        if isStripTile {
+            let centered = NSPoint(x: ((frame.width - thumbnail.frame.width) / 2).rounded(), y: ((frame.height - thumbnail.frame.height) / 2).rounded())
+            assignIfDifferent(&thumbnail.frame.origin, centered)
+            return
+        }
         let edgeInsets = Appearance.edgeInsetsSize
         assignIfDifferent(&appIcon.frame.origin, NSPoint(x: edgeInsets, y: edgeInsets))
         if Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) != .appIcons {
@@ -580,20 +590,27 @@ class TileView: FlippedView {
     static func thumbnailSource(_ window: Window) -> TileGridLayout.Source {
         if window.thumbnail != nil { return .init(size: window.thumbnailArea?.size, isIcon: false) }
         let reserve = ThumbnailPlaceholderLayout.reservesWindowGeometry(window.size, screenRecordingGranted: ScreenRecordingPermission.status == .granted)
-        return .init(size: reserve ? window.size : window.icon?.size(), isIcon: !reserve)
+        return .init(size: reserve ? window.size : window.icon?.size(), isIcon: !reserve, isWindowless: window.isWindowlessApp)
     }
 
     static func gridMetrics(_ widthMax: CGFloat, _ height: CGFloat) -> TileGridLayout.Metrics {
         let insets = Appearance.edgeInsetsSize * 2
+        let style = Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex)
         let fixedWidth: CGFloat?
-        switch Preferences.effectiveAppearanceStyle(SwitcherSession.activeShortcutIndex) {
+        switch style {
         case .thumbnails: fixedWidth = nil
         case .titles: fixedWidth = maxThumbnailWidth() - insets
         case .appIcons: fixedWidth = Appearance.iconSize
         }
+        let strip = style == .thumbnails
+            ? TileGridLayout.Strip(iconSize: RestyleDials.stripIconSize, tileSide: RestyleDials.stripIconSize + RestyleDials.stripInset * 2,
+                                   // the icons then sit `windowPadding` from the divider and from the box's bottom edge
+                                   edgeInset: max(0, Appearance.windowPadding - RestyleDials.stripInset - Appearance.interCellPadding))
+            : nil
         return .init(thumbnailLimit: thumbnailLimit(), minTileWidth: minThumbnailWidth(), fixedContentWidth: fixedWidth,
             horizontalInsets: insets, tileHeight: height, widthMax: widthMax, padding: Appearance.interCellPadding,
-            isLeftToRight: App.shared.userInterfaceLayoutDirection == .leftToRight, searchVisible: TilesView.isSearchModeOn)
+            isLeftToRight: App.shared.userInterfaceLayoutDirection == .leftToRight, searchVisible: TilesView.isSearchModeOn,
+            strip: strip)
     }
 
     private func getAccessibilityHelp(_ appName: String?, _ dockLabel: String?) -> String {

@@ -30,10 +30,12 @@ class Appearance {
 
     // theme: constants
     static var enablePanelShadow = true
-    static var highlightFocusedBackgroundColor: NSColor { get { NSColor.systemAccentColor.withAlphaComponent(0.2) } }
-    static var highlightHoveredBackgroundColor: NSColor { get { NSColor.systemAccentColor.withAlphaComponent(0.1) } }
-    static var highlightFocusedBorderColor: NSColor { get { NSColor.systemAccentColor } }
-    static var highlightHoveredBorderColor: NSColor { get { NSColor.systemAccentColor.withAlphaComponent(0.7) } }
+    // Tab private build: the selection is white (black in the light theme, so it still shows) instead of Apple blue.
+    private static var highlightInk: NSColor { currentTheme == .dark ? NateayTheme.ink : NateayTheme.accentInk }
+    static var highlightFocusedBackgroundColor: NSColor { get { highlightInk.withAlphaComponent(0.16) } }
+    static var highlightHoveredBackgroundColor: NSColor { get { highlightInk.withAlphaComponent(0.08) } }
+    static var highlightFocusedBorderColor: NSColor { get { highlightInk } }
+    static var highlightHoveredBorderColor: NSColor { get { highlightInk.withAlphaComponent(0.5) } }
     static var searchMatchHighlightColor: NSColor { get { NSColor.systemYellow.withAlphaComponent(0.5) } }
     static var searchMatchForegroundColor: NSColor { get { NSColor(calibratedWhite: 0.12, alpha: 1) } }
 
@@ -52,6 +54,9 @@ class Appearance {
     private static func updateSize() {
         let isHorizontalScreen = NSScreen.preferred.isHorizontal()
         maxWidthOnScreen = AppearanceTestable.comfortableWidth(NSScreen.preferred.physicalSize().map { $0.width })
+        if currentStyle == .thumbnails {
+            maxWidthOnScreen = min(maxWidthOnScreen, RestyleDials.maxWidthOnScreen)
+        }
         let sizeToApply: AppearanceSizePreference = currentSize == .auto ? .large : currentSize
         resolvedSize = sizeToApply
         applyConcreteSize(sizeToApply, isHorizontalScreen)
@@ -82,7 +87,8 @@ class Appearance {
         } else {
             lightTheme()
         }
-        // for Liquid Glass, we don't want a shadow around the panel
+        // for the Cmd-Tab-like Liquid Glass, we don't want a shadow around the panel. Tab private build: Thumbnails
+        // use Apple's standard clear glass now, which floats on a shadow like Apple's glass panels (and Titles).
         if #available(macOS 26.0, *), currentStyle == .appIcons && LiquidGlass.canUsePrivateLook {
             enablePanelShadow = false
         } else {
@@ -97,13 +103,13 @@ class Appearance {
         cellCornerRadius = 10
         edgeInsetsSize = 12
         if #available(macOS 26.0, *) {
-            windowPadding = 28
-            windowCornerRadius = 43
-            cellCornerRadius = 18
+            windowPadding = RestyleDials.windowPadding
+            cellCornerRadius = RestyleDials.cellCornerRadius
+            windowCornerRadius = cellCornerRadius + windowPadding
         }
         switch size {
             case .small:
-                rowsCount = isHorizontalScreen ? 5 : 8
+                rowsCount = isHorizontalScreen ? RestyleDials.smallRowsCount : RestyleDials.smallRowsCount + 3
                 iconSize = 16
                 fontHeight = 13
             case .medium:
@@ -208,4 +214,31 @@ enum LegacyMaterial {
     static let dark = NSVisualEffectView.Material(rawValue: 2)!
     static let mediumLight = NSVisualEffectView.Material(rawValue: 8)!
     static let ultraDark = NSVisualEffectView.Material(rawValue: 9)!
+}
+
+/// Local restyle of the Thumbnails switcher (Tab). Hidden dials, read from the app's defaults so the
+/// look can be tuned without a rebuild: `defaults write <bundle ID> <key> -float <value>`, then
+/// restart AltTab. A missing or non-numeric value falls back to the default here.
+enum RestyleDials {
+    /// Widest the switcher may get, as a fraction of the screen width (AltTab's own cap is up to 0.9).
+    static var maxWidthOnScreen: CGFloat { read("restyle.maxWidthOnScreen", 0.65) }
+    /// Glass edge around the tiles, in points (macOS 26+).
+    static var windowPadding: CGFloat { read("restyle.windowPadding", 14) }
+    /// Tile and highlight corner radius; the panel's corner adds `windowPadding` so the curves stay concentric.
+    static var cellCornerRadius: CGFloat { read("restyle.cellCornerRadius", 12) }
+    /// Rows that fit on a horizontal screen at size Small; more rows means smaller previews.
+    static var smallRowsCount: CGFloat { read("restyle.smallRowsCount", 6) }
+    /// Size of each icon in the bottom strip of apps without windows.
+    static var stripIconSize: CGFloat { read("restyle.stripIconSize", 44) }
+    /// Space around each strip icon, inside its tile.
+    static var stripInset: CGFloat { read("restyle.stripInset", 6) }
+    /// Points of the glass's outer edge hidden past the box (`SwitcherGlassView`). Where Liquid Glass meets the
+    /// switcher window's edge, macOS draws a bright line along the top and bottom, about 3 points thick (glass
+    /// inside a window has none); 3 cuts it off, 0 shows it.
+    static var glassEdgeTrim: CGFloat { read("restyle.glassEdgeTrim", 3) }
+
+    private static func read(_ key: String, _ fallback: CGFloat) -> CGFloat {
+        guard let number = UserDefaults.standard.object(forKey: key) as? NSNumber else { return fallback }
+        return CGFloat(number.doubleValue)
+    }
 }

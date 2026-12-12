@@ -6,6 +6,7 @@ WorkspaceSettings.xcsettings
 IDEWorkspaceChecks.plist
 /node_modules/
 /DerivedData/
+/DerivedData.noindex/
 /build/
 /vendor/*/.build/
 /vendor/*/.swiftpm/
@@ -20,3 +21,4 @@ codesign.p12
 /config/local.xcconfig
 /scripts/l10n/missing-translations.json
 /ai/output/
+.private-words

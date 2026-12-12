@@ -84,7 +84,7 @@ class IllustratedImageThemeView: ClickHoverImageView {
 
     private func setBorder() {
         layer?.cornerRadius = imageCornerRadius + IllustratedImageThemeView.padding
-        layer?.borderColor = isFocused ? NSColor.systemAccentColor.cgColor : NSColor.lightGray.cgColor
+        layer?.borderColor = isFocused ? NateayTheme.accent.cgColor : NateayTheme.hairline.cgColor // Tab private build
         layer?.borderWidth = 3
     }
 
@@ -370,6 +370,7 @@ class AppearanceTab: NSObject {
     static let labelTheme = NSLocalizedString("Theme", comment: "")
     static let labelShortcutStyle = NSLocalizedString("After keys are released", comment: "")
     static let labelPreviewSelectedWindow = NSLocalizedString("Preview selected window", comment: "")
+    static let labelGlassTransparency = "Glass transparency" // Tab private build
 
     static var customizeStyleButton: NSButton!
     static var animationsButton: NSButton!
@@ -435,14 +436,13 @@ class AppearanceTab: NSObject {
     }
 
     private static func makeAppearanceView() -> NSView {
-        let table = TableGroupView(subTitle: NSLocalizedString("Switch between 3 different styles. You can customize them.", comment: ""),
+        let table = TableGroupView(subTitle: "$ pick a style · every option is yours",
             width: SettingsWindow.contentWidth)
         let styleButtons = LabelAndControl.makeImageRadioButtons("appearanceStyle", AppearanceStylePreference.allCases, extraAction: { _ in
             toggleCustomizeStyleButton()
             ControlsTab.syncOverrideControlsToGlobal()
             refreshAllOverrideInfoLabels()
         }, buttonSpacing: 10, proGatedIndices: proGatedAppearanceStyleIndices())
-        addProBadgesToStyleButtons(styleButtons)
         styleButtonsStack = styleButtons
         // For the style row, the control is a horizontal stack of style cards centered in the row.
         // Wrap [styleButtons, overrideIcon] in another HStack so the icon trails the cards — same
@@ -460,16 +460,7 @@ class AppearanceTab: NSObject {
         })
         wrapAppearanceSizeProLockIntercept(sizeControl)
         sizeControlRef = sizeControl
-        let autoOverlay = addProBadgeToAutoSegment(sizeControl)
-        autoSegmentOverlayRef = autoOverlay
-        // AppKit re-resolves segment label/background colors on window-key transitions but doesn't
-        // notify our overlay subviews. Hook the badge's own key-state observer to trigger our
-        // resync (which calls `needsDisplay` on the icon/label so their `colorProvider`-driven
-        // `viewWillDraw` picks up the new state).
-        autoOverlay.badge.onWindowKeyChanged = { [weak sizeControl] in
-            guard let sizeControl else { return }
-            refreshAutoSegmentAppearance(sizeControl)
-        }
+        // Tab private build: no Pro badge overlay; the Auto segment keeps its own label.
         table.addRow(leftText: AppearanceTab.labelSize,
             rightViews: [sizeControl, makeOverrideIcon("appearanceSizeOverride")])
         table.addRow(leftText: AppearanceTab.labelTheme,
@@ -477,11 +468,32 @@ class AppearanceTab: NSObject {
                 ControlsTab.syncOverrideControlsToGlobal()
                 refreshAllOverrideInfoLabels()
             }), makeOverrideIcon("appearanceThemeOverride")])
+        if #available(macOS 26.0, *) { // Liquid Glass only exists from macOS 26
+            table.addRow(leftText: AppearanceTab.labelGlassTransparency, rightViews: makeGlassTransparencyControls(),
+                subText: "0% black glass · 100% see-through")
+        }
         addAfterKeysReleasedRow(table)
         addPreviewSelectedWindowRow(table)
         table.addRow(rightViews: customizeStyleButton)
         refreshAllOverrideInfoLabels()
         return table
+    }
+
+    /// Tab private build: how see-through the switcher's Liquid Glass is, 0–100 %: solid black at 0, the glass
+    /// fading away above the default, gone at 100. Shown as "65%"; `LabelAndControl` keeps the number in step, and
+    /// the style previews above redraw their glass while the slider moves.
+    private static func makeGlassTransparencyControls() -> [NSView] {
+        let views = LabelAndControl.makeLabelWithSlider("", "glassTransparency", 0, 100, width: 260,
+                                                        extraAction: { _ in NateayStylePreview.refreshAll() })
+        let slider = views[1] as! NSSlider
+        slider.trackFillColor = NateayTheme.ink
+        let value = views[2] as! NSTextField
+        value.stringValue = "\(Preferences.glassTransparency)%"
+        value.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        value.textColor = NateayTheme.dim
+        value.alignment = .right
+        value.fit(44, value.fittingSize.height)
+        return [slider, value]
     }
 
     /// Build the override-indicator icon button parked at the trailing edge of each global row.
@@ -545,12 +557,7 @@ class AppearanceTab: NSObject {
         })
         wrapShortcutStyleProLockIntercept(control, proIndex: proIndex)
         shortcutStyleControlRef = control
-        let shortcutStyleOverlay = addProBadgeToShortcutStyleSegment(control, proIndex: proIndex)
-        shortcutStyleSegmentOverlayRef = shortcutStyleOverlay
-        shortcutStyleOverlay.badge.onWindowKeyChanged = { [weak control] in
-            guard let control else { return }
-            refreshShortcutStyleSegmentAppearance(control)
-        }
+        // Tab private build: no Pro badge overlay; the Search segment keeps its own label.
         table.addRow(leftText: AppearanceTab.labelShortcutStyle,
             rightViews: [control, makeOverrideIcon("shortcutStyleOverride")])
     }

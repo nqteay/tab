@@ -384,7 +384,7 @@ class ControlsTab {
             ShortcutEditor.tabLabelAppearance,
             ShortcutEditor.tabLabelOrdering,
         ]
-        let tabControl = NSSegmentedControl(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
+        let tabControl = NateaySegmentedControl(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
         tabControl.selectedSegment = ShortcutEditor.selectedTabSegment
         tabControl.widthAnchor.constraint(equalToConstant: width).isActive = true
         let segmentWidth = width / CGFloat(labels.count)

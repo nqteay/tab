@@ -24,6 +24,7 @@ Add screenshots to help explain your problem. You can also record your screen to
 
 **Your environment**
 
-* AltTab version: 
+* Tab version (About window): 
+* Does it also happen in the official AltTab? (If so, please report it there instead.): 
 * macOS version: 
 * Other relevant info: e.g. using external keyboard, multiple monitors, etc

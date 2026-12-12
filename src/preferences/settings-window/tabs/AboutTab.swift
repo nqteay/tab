@@ -10,9 +10,10 @@ class AboutTab {
         let appText = StackView([
             BoldLabel(App.name),
             NSTextField(labelWithString: NSLocalizedString("Version", comment: "") + " " + App.version),
-            NSTextField(labelWithString: App.licence),
-            HyperlinkLabel(NSLocalizedString("Website", comment: ""), Endpoints.website),
+            // Tab: credits the original app, then this build's source and the licence notice the GPL asks for.
+            HyperlinkLabel("Based on AltTab by Louis Pontoise", App.originalRepository),
             HyperlinkLabel(NSLocalizedString("Source code", comment: ""), App.repository),
+            HyperlinkLabel("GPL-3.0 licence · no warranty", App.repository + "/blob/main/LICENCE.md"),
         ], .vertical)
         appText.spacing = GridView.interPadding / 2
         let rowToSeparate = 3
@@ -21,14 +22,11 @@ class AboutTab {
         appIcon.translatesAutoresizingMaskIntoConstraints = false
         appInfo.spacing = GridView.interPadding
         appInfo.alignment = .centerY
-        let supportProject = makeSupportProjectButton()
-        let rows = [[appInfo], [supportProject]]
-        let grid = GridView(rows, 0)
+        // Tab private build: no "Support this project" button.
+        let grid = GridView([[appInfo]], 0)
         if centerHero {
             grid.cell(atColumnIndex: 0, rowIndex: 0).xPlacement = .center
         }
-        let supportProjectCell = grid.cell(atColumnIndex: 0, rowIndex: showFeedbackButton ? 2 : 1)
-        supportProjectCell.xPlacement = .center
         if fitToContent {
             grid.fit()
         }

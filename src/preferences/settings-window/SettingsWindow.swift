@@ -115,7 +115,7 @@ private final class SettingsSidebarCellView: NSTableCellView {
 
     func configure(_ section: SettingsSection) {
         titleLabel.stringValue = section.title
-        iconView.image = section.icon
+        iconView.image = PixelIcon(rawValue: section.id)?.image(dot: 2, color: .black) ?? section.icon // Tab's pixel icons
         iconView.image?.isTemplate = true
         refreshStyle()
     }
@@ -123,8 +123,8 @@ private final class SettingsSidebarCellView: NSTableCellView {
     private func refreshStyle() {
         let selected = backgroundStyle == .emphasized
         titleLabel.font = NSFont.systemFont(ofSize: 13.5, weight: .medium)
-        titleLabel.textColor = selected ? .white : .labelColor
-        iconView.contentTintColor = selected ? .white : .secondaryLabelColor
+        titleLabel.textColor = selected ? NateayTheme.ink : NateayTheme.dim
+        iconView.contentTintColor = selected ? NateayTheme.ink : NateayTheme.dim
     }
 }
 
@@ -381,6 +381,9 @@ class SettingsWindow: NSWindow {
         self.toolbar = toolbar
         toolbarStyle = .unified
         titlebarSeparatorStyle = .none
+        // Tab private build: always the black look, whatever the system appearance.
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = NateayTheme.void
     }
 
     private func setupView() {
@@ -412,6 +415,19 @@ class SettingsWindow: NSWindow {
     }
 
     private func setupSidebar() {
+        // Tab private build: an opaque panel as the sidebar's bottom subview. The container's own layer colour
+        // alone was covered by the sidebar material (the sidebar showed see-through grey).
+        let sidebarBackground = NSView()
+        sidebarBackground.translatesAutoresizingMaskIntoConstraints = false
+        sidebarBackground.wantsLayer = true
+        sidebarBackground.layer?.backgroundColor = NateayTheme.panel.cgColor
+        sidebarContainer.addSubview(sidebarBackground, positioned: .below, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            sidebarBackground.topAnchor.constraint(equalTo: sidebarContainer.topAnchor),
+            sidebarBackground.bottomAnchor.constraint(equalTo: sidebarContainer.bottomAnchor),
+            sidebarBackground.leadingAnchor.constraint(equalTo: sidebarContainer.leadingAnchor),
+            sidebarBackground.trailingAnchor.constraint(equalTo: sidebarContainer.trailingAnchor),
+        ])
         let logo = setupLogo(sidebarContainer)
         setupSearchField(sidebarContainer, below: logo)
         setupQuitButton(sidebarContainer)
@@ -426,6 +442,9 @@ class SettingsWindow: NSWindow {
     }
 
     private func setupContentPane() {
+        contentContainer.wantsLayer = true
+        contentContainer.layer?.backgroundColor = NateayTheme.void.cgColor
+        setupNateayStatusLine()
         rightScrollView.drawsBackground = false
         rightScrollView.hasVerticalScroller = true
         rightScrollView.hasHorizontalScroller = false
@@ -457,7 +476,7 @@ class SettingsWindow: NSWindow {
             rightScrollView.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
             rightScrollView.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
             rightScrollViewTop,
-            rightScrollView.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor),
+            rightScrollView.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -36),
             sectionsStack.topAnchor.constraint(equalTo: sectionsDocumentView.topAnchor, constant: Self.contentTopPadding),
             sectionsStack.leadingAnchor.constraint(equalTo: sectionsDocumentView.leadingAnchor, constant: Self.contentHorizontalPadding),
             sectionsStack.trailingAnchor.constraint(equalTo: sectionsDocumentView.trailingAnchor, constant: -Self.contentTrailingPadding),
@@ -467,6 +486,38 @@ class SettingsWindow: NSWindow {
         sectionsStackBottomConstraint.isActive = true
     }
 
+    /// Tab: what this build calls itself (`TAB_BUILD_LABEL`), e.g. "open source".
+    private static let buildLabel = Bundle.main.object(forInfoDictionaryKey: "TabBuildLabel") as? String ?? "open source"
+
+    /// Tab: "● OPEN SOURCE · NO UPDATES · NO TELEMETRY" along the bottom of the content pane.
+    private func setupNateayStatusLine() {
+        let dot = NSView()
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        dot.wantsLayer = true
+        dot.layer?.backgroundColor = NateayTheme.accent.cgColor
+        dot.layer?.cornerRadius = 3.5
+        let status = PixelLabel("\(Self.buildLabel.uppercased()) · NO UPDATES · NO TELEMETRY", dot: 1.4, gap: 0.6, color: NateayTheme.faint)
+        let divider = NSView()
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        divider.wantsLayer = true
+        divider.layer?.backgroundColor = NateayTheme.hairline.cgColor
+        contentContainer.addSubview(divider)
+        contentContainer.addSubview(dot)
+        contentContainer.addSubview(status)
+        NSLayoutConstraint.activate([
+            dot.widthAnchor.constraint(equalToConstant: 7),
+            dot.heightAnchor.constraint(equalToConstant: 7),
+            dot.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor, constant: Self.contentHorizontalPadding + Self.sectionContentHorizontalMargin + TableGroupView.padding),
+            dot.centerYAnchor.constraint(equalTo: status.centerYAnchor),
+            status.leadingAnchor.constraint(equalTo: dot.trailingAnchor, constant: 9),
+            status.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -12),
+            divider.heightAnchor.constraint(equalToConstant: 1),
+            divider.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
+            divider.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
+            divider.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -36),
+        ])
+    }
+
     private func installContentScrollObserver() {
         rightScrollView.contentView.postsBoundsChangedNotifications = true
         lastContentScrollY = rightScrollView.contentView.bounds.minY
@@ -474,18 +525,36 @@ class SettingsWindow: NSWindow {
     }
 
     /// The app icon and name atop the sidebar, so the window reads as AltTab's at a glance.
+    /// Tab: a macOS Tab-symbol (⇥) tile, the app's name "TAB" as an LED wordmark and the build label, instead of the app icon and name.
     private func setupLogo(_ parent: NSView) -> NSView {
-        let icon = NSImageView(image: NSImage(cgImage: App.appIcon, size: Self.logoIconSize))
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.fit(Self.logoIconSize.width, Self.logoIconSize.height)
-        let name = NSTextField(labelWithString: App.name)
-        name.font = .systemFont(ofSize: 15, weight: .semibold)
-        let logo = NSStackView(views: [icon, name])
+        let tile = NSView()
+        tile.translatesAutoresizingMaskIntoConstraints = false
+        tile.wantsLayer = true
+        tile.layer?.backgroundColor = NateayTheme.void.cgColor
+        tile.layer?.cornerRadius = 10
+        tile.layer?.borderWidth = 1
+        tile.layer?.borderColor = NateayTheme.edge.cgColor
+        let tab = NSImageView(image: NateayTheme.tabSymbol(pointSize: 15, color: NateayTheme.ink))
+        tab.translatesAutoresizingMaskIntoConstraints = false
+        tile.addSubview(tab)
+        let word = PixelLabel("TAB", dot: 2.4, gap: 0.9, color: NateayTheme.ink, unlit: NateayTheme.rgb(0x121212))
+        let caption = NSTextField(labelWithString: Self.buildLabel)
+        caption.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        caption.textColor = NateayTheme.faint
+        let text = NSStackView(views: [word, caption])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 5
+        let logo = NSStackView(views: [tile, text])
         logo.translatesAutoresizingMaskIntoConstraints = false
-        logo.spacing = 8
+        logo.spacing = 10
         logo.alignment = .centerY
         parent.addSubview(logo)
         NSLayoutConstraint.activate([
+            tile.widthAnchor.constraint(equalToConstant: 36),
+            tile.heightAnchor.constraint(equalToConstant: 36),
+            tab.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            tab.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
             logo.topAnchor.constraint(equalTo: parent.topAnchor, constant: Self.sidebarTopInset),
             logo.leadingAnchor.constraint(equalTo: parent.leadingAnchor, constant: Self.sidebarHorizontalPadding + 2),
         ])
@@ -495,6 +564,9 @@ class SettingsWindow: NSWindow {
     private func setupSearchField(_ parent: NSView, below logo: NSView) {
         searchField.delegate = self
         searchField.applySearchStyle()
+        searchField.focusRingType = .none
+        (searchField.cell as? NSSearchFieldCell)?.placeholderAttributedString = NSAttributedString(string: "$ search",
+            attributes: [.font: NSFont.monospacedSystemFont(ofSize: 13, weight: .regular), .foregroundColor: NateayTheme.dim])
         searchField.translatesAutoresizingMaskIntoConstraints = false
         parent.addSubview(searchField)
         NSLayoutConstraint.activate([
@@ -515,7 +587,9 @@ class SettingsWindow: NSWindow {
         sidebarTableView.backgroundColor = .clear
         sidebarTableView.focusRingType = .none
         sidebarTableView.usesAlternatingRowBackgroundColors = false
-        sidebarTableView.style = .sourceList
+        // Tab private build: `.inset` keeps the source list's row insets, but lets `NateaySidebarRowView` draw the
+        // selection; `.sourceList` forced the system's frosted grey pill.
+        sidebarTableView.style = .inset
         sidebarTableView.delegate = self
         sidebarTableView.dataSource = self
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(rawValue: "SettingsSidebarColumn"))
@@ -542,6 +616,15 @@ class SettingsWindow: NSWindow {
         upgradeButton.action = #selector(upgradeButtonClicked)
         upgradeButton.translatesAutoresizingMaskIntoConstraints = false
         parent.addSubview(upgradeButton)
+        // Tab private build: no "Pro activated" / upgrade button. It stays in the hierarchy only because the
+        // sidebar list is constrained to it.
+        upgradeButton.isHidden = true
+        let handles = PixelLabel("@NATEAY · @NQTEAY", dot: 0.8, gap: 0.45, color: NateayTheme.faint)
+        parent.addSubview(handles)
+        NSLayoutConstraint.activate([
+            handles.leadingAnchor.constraint(equalTo: parent.leadingAnchor, constant: Self.sidebarHorizontalPadding + 4),
+            handles.bottomAnchor.constraint(equalTo: quitButton.topAnchor, constant: -14),
+        ])
         // Align with the sidebar source-list highlight: the scroll view sits flush against the
         // sidebar edges and `.sourceList` adds its own ~10pt internal inset, so the highlight
         // pill ends up at `sidebarHorizontalPadding` from each edge — same as the search field.
@@ -571,8 +654,12 @@ class SettingsWindow: NSWindow {
     }
 
     private static func makeQuitButton() -> NSButton {
-        let button = NSButton(title: String(format: NSLocalizedString("Quit %@", comment: "%@ is AltTab"), App.name), target: nil, action: #selector(NSApplication.terminate(_:)))
+        let button = NSButton(title: "QUIT", target: nil, action: #selector(NSApplication.terminate(_:)))
         button.bezelStyle = .rounded
+        // Tab private build: an outlined mono QUIT button.
+        button.bezelColor = NateayTheme.panel
+        button.attributedTitle = NSAttributedString(string: "QUIT", attributes: [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .medium),
+            .kern: 1.5, .foregroundColor: NateayTheme.dim])
         return button
     }
 
@@ -616,6 +703,15 @@ class SettingsWindow: NSWindow {
         container.addSubview(sectionTitle)
         container.addSubview(sectionView)
         container.addSubview(spacer)
+        // Tab private build: the title shows in the LED pixel font. The text label stays, invisible, for search and layout.
+        let pixelTitle = PixelLabel(definition.title.uppercased(), dot: 3, color: NateayTheme.ink, unlit: NateayTheme.rgb(0x0d0d0d))
+        container.addSubview(pixelTitle)
+        sectionTitle.alphaValue = 0
+        NSLayoutConstraint.activate([
+            pixelTitle.leadingAnchor.constraint(equalTo: sectionTitle.leadingAnchor),
+            pixelTitle.topAnchor.constraint(equalTo: sectionTitle.topAnchor),
+            sectionTitle.heightAnchor.constraint(greaterThanOrEqualTo: pixelTitle.heightAnchor),
+        ])
         sectionTitle.translatesAutoresizingMaskIntoConstraints = false
         sectionView.translatesAutoresizingMaskIntoConstraints = false
         spacer.translatesAutoresizingMaskIntoConstraints = false
@@ -1298,6 +1394,10 @@ extension SettingsWindow: NSTableViewDataSource, NSTableViewDelegate {
         30
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        NateaySidebarRowView() // Tab private build: dark pill + white bar selection
+    }
+
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let section = visibleSections[row]
         let cell = tableView.makeView(withIdentifier: SettingsSidebarCellView.identifier, owner: self) as? SettingsSidebarCellView ?? {
@@ -1328,8 +1428,7 @@ extension SettingsWindow {
             applySearch("")
         }
         setContentSize(NSSize(width: contentRect(forFrameRect: frame).width, height: Self.defaultWindowHeight))
-        if let id { navigateToSection(id) }
-        else { showUpgradeView() }
+        if let id { navigateToSection(id) } // Tab private build: never opens the upgrade view
         qaHideScrollers()
     }
 

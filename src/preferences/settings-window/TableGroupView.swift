@@ -183,7 +183,12 @@ class TableGroupView: ClickHoverStackView {
     /// and to the OS release on its own.
     static func makeCard() -> NSBox {
         let card = NSBox()
-        card.boxType = .primary
+        // Tab private build: a near-black card with a hairline border instead of the native grey box.
+        card.boxType = .custom
+        card.fillColor = NateayTheme.rgb(0x060606)
+        card.borderColor = NateayTheme.hairline
+        card.borderWidth = 1
+        card.cornerRadius = cardCornerRadius
         card.titlePosition = .noTitle
         card.contentViewMargins = .zero
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -276,8 +281,8 @@ class TableGroupView: ClickHoverStackView {
         }
         if let subTitle {
             subTitleLabel.stringValue = subTitle
-            subTitleLabel.font = NSFont.systemFont(ofSize: 12)
-            subTitleLabel.textColor = .gray
+            subTitleLabel.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+            subTitleLabel.textColor = NateayTheme.dim
             subTitleLabel.alignment = .natural
             subTitleLabel.lineBreakMode = .byWordWrapping
             subTitleLabel.maximumNumberOfLines = 0
@@ -430,7 +435,7 @@ class TableGroupView: ClickHoverStackView {
         hover.boxType = .custom
         hover.titlePosition = .noTitle
         hover.borderWidth = 0
-        hover.fillColor = .tableHoverColor
+        hover.fillColor = NateayTheme.pill
         hover.contentViewMargins = .zero
         hover.isHidden = true
         hover.translatesAutoresizingMaskIntoConstraints = false

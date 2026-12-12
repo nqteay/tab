@@ -135,7 +135,7 @@ class LabelAndControl: NSObject {
         let button = NSButton(image: image, target: target, action: action)
         button.bezelStyle = .regularSquare
         button.isBordered = false
-        button.contentTintColor = .controlAccentColor
+        button.contentTintColor = NateayTheme.ink // Tab private build: no accent blue
         button.translatesAutoresizingMaskIntoConstraints = false
         button.widthAnchor.constraint(equalToConstant: overrideSymbolButtonSize).isActive = true
         button.heightAnchor.constraint(equalToConstant: overrideSymbolButtonSize).isActive = true
@@ -200,16 +200,15 @@ class LabelAndControl: NSObject {
     }
 
     static func makeSegmentedControl(_ rawName: String, _ macroPreferences: [MacroPreference], segmentWidth: CGFloat = -1, extraAction: ActionClosure? = nil) -> NSSegmentedControl {
-        let button = NSSegmentedControl(labels: macroPreferences.map {
+        let button = NateaySegmentedControl(labels: macroPreferences.map {
             $0.localizedString
         }, trackingMode: .selectOne, target: nil, action: nil)
         button.translatesAutoresizingMaskIntoConstraints = false
         SettingsSearchIndex.registerStrings(macroPreferences.map { $0.localizedString })
         SettingsSearchIndex.registerTarget(SettingsWindow.highlightTarget(button))
         for (i, preference) in macroPreferences.enumerated() {
-            if segmentWidth > 0 {
-                button.setWidth(segmentWidth, forSegment: i)
-            }
+            // Tab private build: explicit widths sized for the mono uppercase labels `NateaySegmentedCell` paints.
+            button.setWidth(max(segmentWidth, NateaySegmentedCell.segmentWidth(for: preference.localizedString)), forSegment: i)
             var hasImage = false
             if let preference = preference as? SfSymbolMacroPreference {
                 button.setImage(segmentImage(preference.symbol, preference.localizedString, button, segmentWidth), forSegment: i)

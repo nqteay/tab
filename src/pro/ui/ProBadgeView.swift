@@ -288,8 +288,15 @@ class ProBadgeView: NSView {
     private var windowObservers = [NSObjectProtocol]()
     var onWindowKeyChanged: (() -> Void)?
 
+    /// Tab private build: every feature is already on, so a Pro badge never shows wherever it's added.
+    override var isHidden: Bool {
+        get { true }
+        set { super.isHidden = true }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        super.isHidden = true
         // Register the "Pro" tag with the search index if a section build is in progress —
         // mirrors what the post-construction walk in `SettingsWindow.collectSearchContent` does
         // when it spots a `ProBadgeView`, just without needing the walk to find it after.

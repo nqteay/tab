@@ -92,6 +92,10 @@
 		5E6010B00000000000000003 /* TileGridLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6010B00000000000000001 /* TileGridLayout.swift */; };
 		6F0130C00000000000000003 /* PanelGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0130C00000000000000001 /* PanelGeometry.swift */; };
 		5E6010B00000000000000102 /* TileGridLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E6010B00000000000000101 /* TileGridLayoutTests.swift */; };
+		4E4154454159000000000002 /* NateayTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E4154454159000000000001 /* NateayTheme.swift */; };
+		4E4154454159000000000003 /* NateayTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E4154454159000000000001 /* NateayTheme.swift */; };
+		4E4154454159000000000102 /* NateayThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E4154454159000000000101 /* NateayThemeTests.swift */; };
+		4E4154454159000000000202 /* NateayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E4154454159000000000201 /* NateayViews.swift */; };
 		6F0130C00000000000000102 /* PanelGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F0130C00000000000000101 /* PanelGeometryTests.swift */; };
 		5E7115000000000000000002 /* TilePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7115000000000000000001 /* TilePool.swift */; };
 		5E7115000000000000000003 /* TilePool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E7115000000000000000001 /* TilePool.swift */; };
@@ -587,6 +591,9 @@
 		5E6010B00000000000000001 /* TileGridLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileGridLayout.swift; sourceTree = "<group>"; };
 		6F0130C00000000000000001 /* PanelGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelGeometry.swift; sourceTree = "<group>"; };
 		5E6010B00000000000000101 /* TileGridLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TileGridLayoutTests.swift; sourceTree = "<group>"; };
+		4E4154454159000000000001 /* NateayTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NateayTheme.swift; sourceTree = "<group>"; };
+		4E4154454159000000000101 /* NateayThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NateayThemeTests.swift; sourceTree = "<group>"; };
+		4E4154454159000000000201 /* NateayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NateayViews.swift; sourceTree = "<group>"; };
 		6F0130C00000000000000101 /* PanelGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelGeometryTests.swift; sourceTree = "<group>"; };
 		5E7115000000000000000001 /* TilePool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilePool.swift; sourceTree = "<group>"; };
 		5E7115000000000000000101 /* TilePoolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TilePoolTests.swift; sourceTree = "<group>"; };
@@ -1739,8 +1746,19 @@
 				BF0C8468DF35990A7731D86C /* MainMenu.swift */,
 				D04BAD905546AA93E5117B0A /* Menubar.swift */,
 				5F7E57000000000000000001 /* _test-support */,
+				4E4154454159000000000000 /* tab */,
 			);
 			path = src;
+			sourceTree = "<group>";
+		};
+		4E4154454159000000000000 /* tab */ = {
+			isa = PBXGroup;
+			children = (
+				4E4154454159000000000001 /* NateayTheme.swift */,
+				4E4154454159000000000101 /* NateayThemeTests.swift */,
+				4E4154454159000000000201 /* NateayViews.swift */,
+			);
+			path = tab;
 			sourceTree = "<group>";
 		};
 		5F7E57000000000000000001 /* _test-support */ = {
@@ -2300,6 +2318,8 @@
 				5E6010B00000000000000003 /* TileGridLayout.swift in Sources */,
 				6F0130C00000000000000003 /* PanelGeometry.swift in Sources */,
 				5E6010B00000000000000102 /* TileGridLayoutTests.swift in Sources */,
+				4E4154454159000000000003 /* NateayTheme.swift in Sources */,
+				4E4154454159000000000102 /* NateayThemeTests.swift in Sources */,
 				6F0130C00000000000000102 /* PanelGeometryTests.swift in Sources */,
 				5E7115000000000000000003 /* TilePool.swift in Sources */,
 				5E7115000000000000000102 /* TilePoolTests.swift in Sources */,
@@ -2457,6 +2477,8 @@
 				5E5EA12F0000000000000002 /* SearchFieldEditing.swift in Sources */,
 				5E6010A00000000000000002 /* WindowTitle.swift in Sources */,
 				5E6010B00000000000000002 /* TileGridLayout.swift in Sources */,
+				4E4154454159000000000002 /* NateayTheme.swift in Sources */,
+				4E4154454159000000000202 /* NateayViews.swift in Sources */,
 				6F0130C00000000000000002 /* PanelGeometry.swift in Sources */,
 				5E7115000000000000000002 /* TilePool.swift in Sources */,
 				5E5EA12D0000000000000002 /* ShortcutModifierResolver.swift in Sources */,
