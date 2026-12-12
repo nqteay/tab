@@ -63,7 +63,8 @@ Everything Tab changes is in `git diff 9daadcac..HEAD`. Changes are marked `Tab 
 - `src/tab/NateayThemeTests.swift` (tests).
 - `src/tab/NateayViews.swift` (app): the AppKit pieces, including the style preview cards (`NateayStylePreview`).
 - These are registered in `project.pbxproj` with IDs starting `4E4154454159…`. The `Nateay…` names come from the `$NATEAY` look.
-- `scripts/tab/`: `setup_signing.sh`, `install.sh`, `test.sh`, `make_icons.swift`.
+- `scripts/tab/`: `setup_signing.sh`, `install.sh`, `test.sh`, `make_icons.swift`, `readme_art.py`.
+- `docs/tab/`: the README's pictures, drawn by `readme_art.py`.
 
 **AltTab files Tab changes, by area:**
 - **Build:** `config/base.xcconfig`, `config/release.xcconfig` (signing), `Info.plist`, `.gitignore`. AltTab's release workflow (`.github/workflows/ci_cd.yml`) is removed.
@@ -118,6 +119,9 @@ defaults write io.github.nqteay.tab restyle.<key> -float <value>
 - **Tests:** run `scripts/tab/test.sh`. It runs the unit tests and deletes the build folder and test preference files afterwards.
   - **68 failures are expected:** 66 in LicenseManagerTests, LateReminderTests and ProPromptFlowTests (35 test cases), plus 2 SidebarListTests `testSetProBadge…`. They test the trial, licence and Pro badges that Tab turns off. Everything else must pass.
   - One class only: `scripts/tab/test.sh -only-testing:unit-tests/NateayThemeTests`.
+- **README pictures:** run `python3 scripts/tab/readme_art.py` to redraw `docs/tab/*.svg`. With `--check` it only fails if a picture is out of date.
+  - The pixel font and icons come from `NateayTheme.swift`, so redraw after changing them. The Settings window is drawn by hand in `settings()`: update it when the Appearance tab changes.
+  - Every picture brings its own black background (GitHub also has a light theme), loads nothing from outside and has at most one slow movement, which stops for people who ask for reduced motion.
 - Never build into a plain `DerivedData/` folder here. Spotlight would show the build copy as a second app, and opening that copy asks to move itself to Applications.
 
 ## Updating to a new AltTab release
