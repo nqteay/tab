@@ -30,6 +30,13 @@ NAME=$(/usr/libexec/PlistBuddy -c "Print :CFBundleName" "$BUILT/Contents/Info.pl
 BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$BUILT/Contents/Info.plist")
 DEST="/Applications/$NAME.app"
 
+# Never replace someone else's app that happens to have the same name.
+if [ -e "$DEST" ] && [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$DEST/Contents/Info.plist" 2>/dev/null || true)" != "$BUNDLE_ID" ]; then
+  echo "✗ $DEST already exists and is a different app. Move or rename it, then run this again." >&2
+  rm -rf "$DERIVED"
+  exit 1
+fi
+
 # How many copies of this app (by bundle ID) are running; with "terminate", asks them to quit first.
 running() {
   osascript -l JavaScript -e "ObjC.import('AppKit');
